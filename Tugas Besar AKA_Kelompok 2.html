@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Analisis Kompleksitas: Iteratif vs Rekursif</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+      :root {
+        --primary: #8b5cf6;
+        --primary-dark: #7c3aed; 
+        --secondary: #eab308;
+        --secondary-dark: #854d0e; 
+        
+        --bg: #f8fafc;
+        --card-bg: #ffffff;
+        --text: #1e293b;
+        --text-light: #64748b;
+      }
+
+      body {
+        font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        margin: 0; padding: 20px;
+        background-color: var(--bg); color: var(--text);
+        line-height: 1.6;
+      }
+
+      .container { max-width: 950px; margin: 0 auto; }
+      header { text-align: center; margin-bottom: 30px; }
+      h1 { margin-bottom: 5px; color: var(--primary); }
+      p.subtitle { color: var(--text-light); margin-top: 0; }
+
+      .grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
+      @media (min-width: 768px) { .grid { grid-template-columns: 1fr 2fr; } }
+
+      .card {
+        background: var(--card-bg); padding: 20px;
+        border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        margin-bottom: 20px;
+      }
+
+      .input-group { margin-bottom: 15px; }
+      label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 0.9em; }
+
+      input[type="number"] {
+        width: 100%; padding: 10px; border: 1px solid #cbd5e1;
+        border-radius: 6px; box-sizing: border-box; font-size: 1rem;
+      }
+
+      .btn-group { display: flex; gap: 10px; flex-direction: column; }
+      button {
+        padding: 10px 15px; border: none; border-radius: 6px; cursor: pointer;
+        font-weight: 600; transition: 0.2s; color: white;
+      }
+      
+      .btn-run { background-color: var(--primary); }
+      .btn-run:hover { background-color: var(--primary-dark); }
+      .btn-bench { background-color: var(--secondary); color: #000; }
+      .btn-bench:hover { background-color: #ca8a04; color: #fff; }
+      button:disabled { background-color: #cbd5e1; cursor: not-allowed; color: #fff;}
+
+      .alert {
+        padding: 10px; background-color: #fef9c3; color: #854d0e;
+        border-radius: 6px; font-size: 0.85em; margin-top: 10px;
+        display: none; border-left: 4px solid var(--secondary);
+      }
+
+      .chart-container { position: relative; height: 450px; width: 100%; }
+
+      .output-log {
+        background: #1e1e1e; color: #00ff00; 
+        padding: 15px; border-radius: 8px; font-family: 'Consolas', 'Monaco', monospace;
+        font-size: 0.85em; max-height: 200px; overflow-y: auto;
+        white-space: pre-wrap; margin-top: 10px; border: 1px solid #333;
+      }
+      .log-item { display: block; border-bottom: 1px solid #333; padding: 2px 0; }
+      .log-odd { color: #facc15; } 
+      .log-even { color: #c084fc; } 
+
+      .result-table {
+        width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 0.85em;
+      }
+      .result-table th { 
+        text-align: left; border-bottom: 2px solid #eee; padding: 8px 4px; 
+        color: var(--text-light); font-weight: 600;
+      }
+      .result-table td { padding: 6px 4px; border-bottom: 1px solid #f1f5f9; font-family: monospace; }
+
+      .loading-overlay {
+        position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(255, 255, 255, 0.95); display: none;
+        justify-content: center; align-items: center; z-index: 10;
+        border-radius: 12px; flex-direction: column;
+      }
+      .spinner {
+        width: 40px; height: 40px; border: 4px solid #f3f3f3;
+        border-top: 4px solid var(--primary); border-radius: 50%;
+        animation: spin 1s linear infinite; margin-bottom: 10px;
+      }
+      @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>Analisis Kompleksitas Algoritma</h1>
+        <p class="subtitle">Iteratif dan Rekursif dalam Menentukan Bilangan Ganjil dan Genap pada Deret</p>
+      </header>
+
+      <div class="grid">
+        <div>
+          <div class="card">
+            <h3>Panel Kontrol</h3>
+            <div class="input-group">
+              <label for="nValue">Nilai N (Input):</label>
+              <input type="number" id="nValue" min="1" placeholder="Contoh: 7906"/>
+            </div>
+
+            <div class="alert" id="recursionWarning">
+              ⚠️ <strong>Peringatan:</strong> N terlalu besar. Rekursif dimatikan.
+            </div>
+
+            <div class="btn-group">
+              <button onclick="runManualTest()" class="btn-run" id="btnManual">
+                🚀 Jalankan Tes & Tampilkan Data
+              </button>
+              <button onclick="runAutoBenchmark()" class="btn-bench" id="btnBench">
+                📊 Auto Benchmark (Tanpa Data)
+              </button>
+            </div>
+            
+            <div id="resultStats"></div>
+          </div>
+
+          <div class="card">
+            <h3>Validasi Output Data (Preview)</h3>
+            <p style="font-size:0.8em; color:#666; margin:0;">
+              Berikut adalah hasil pembangkitan deret dan klasifikasinya:
+            </p>
+            <div id="outputLog" class="output-log">
+              Klik "Jalankan Tes" untuk melihat deret Ganjil/Genap.
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Visualisasi Performa (Waktu)</h3>
+          <div class="chart-container">
+            <div class="loading-overlay" id="loading">
+              <div class="spinner"></div>
+              <div id="loadingText" style="font-size: 0.9em; color: #666; font-weight:600;">Memproses...</div>
+            </div>
+            <canvas id="algoChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+
+const RECURSION_SAFE_LIMIT = 8000;
+const ITER_LOOPS = 200000;
+const RECUR_LOOPS = 50;
+const PROJECTION_BASE = 1000;
+
+const COLOR_ITER_BG = 'rgba(139, 92, 246, 0.7)';
+const COLOR_ITER_BORDER = 'rgba(139, 92, 246, 1)';
+const COLOR_RECUR_BG = 'rgba(234, 179, 8, 0.7)';
+const COLOR_RECUR_BORDER = 'rgba(234, 179, 8, 1)';
+
+let myChart = null;
+
+const nInput = document.getElementById("nValue");
+const warningBox = document.getElementById("recursionWarning");
+const outputLog = document.getElementById("outputLog");
+
+
+function generateRandomData(n) {
+  const data = [];
+  for (let i = 0; i < n; i++) {
+    data.push(Math.floor(Math.random() * 1000));
+  }
+  return data;
+}
+
+function iteratifGanjilGenap(data) {
+  let ganjil = 0, genap = 0;
+  for (let x of data) {
+    x % 2 === 0 ? genap++ : ganjil++;
+  }
+  return { ganjil, genap };
+}
+
+function rekursifGanjilGenap(data, index = 0) {
+  if (index === data.length) return { ganjil: 0, genap: 0 };
+  const res = rekursifGanjilGenap(data, index + 1);
+  data[index] % 2 === 0 ? res.genap++ : res.ganjil++;
+  return res;
+}
+
+nInput.addEventListener("input", (e) => {
+  warningBox.style.display =
+    parseInt(e.target.value) > RECURSION_SAFE_LIMIT ? "block" : "none";
+});
+
+function showLoading(show, text = "Memproses...") {
+  document.getElementById("loadingText").innerText = text;
+  document.getElementById("loading").style.display = show ? "flex" : "none";
+  document.getElementById("btnManual").disabled = show;
+  document.getElementById("btnBench").disabled = show;
+}
+
+function measure(cb) {
+  const t0 = performance.now();
+  cb();
+  return performance.now() - t0;
+}
+
+function avgTime(cb, loops) {
+  const t0 = performance.now();
+  for (let i = 0; i < loops; i++) cb();
+  return (performance.now() - t0) / loops;
+}
+
+function printPreview(data) {
+  let html = "";
+  const label = (x) => {
+    const cls = x % 2 === 0 ? "log-even" : "log-odd";
+    const txt = x % 2 === 0 ? "GENAP" : "GANJIL";
+    return `<span class="log-item">Angka <b>${x}</b> adalah <span class="${cls}">${txt}</span></span>`;
+  };
+
+  if (data.length <= 50) {
+    data.forEach(x => html += label(x));
+  } else {
+    html += `<span style="color:#888">10 data pertama:</span><br/>`;
+    data.slice(0, 10).forEach(x => html += label(x));
+    html += `<br/><span style="color:#888; display:block; text-align:center;">... (${data.length - 20} data disembunyikan) ...</span><br/>`;
+    html += `<span style="color:#888">10 data terakhir:</span><br/>`;
+    data.slice(-10).forEach(x => html += label(x));
+  }
+  outputLog.innerHTML = html;
+}
+
+function runManualTest() {
+  const n = parseInt(nInput.value);
+  if (!n || n < 1) return alert("Masukkan N valid!");
+
+  showLoading(true, "Membangkitkan data acak...");
+  setTimeout(() => {
+    const data = generateRandomData(n);
+    printPreview(data);
+
+    const iterSingle = measure(() => iteratifGanjilGenap(data));
+    const iterProj = avgTime(() => iteratifGanjilGenap(data), ITER_LOOPS) * PROJECTION_BASE;
+
+    let recurSingle = 0, recurProj = 0, runRecur = n <= RECURSION_SAFE_LIMIT;
+    if (runRecur) {
+      recurSingle = measure(() => rekursifGanjilGenap(data));
+      recurProj = avgTime(() => rekursifGanjilGenap(data), RECUR_LOOPS) * PROJECTION_BASE;
+    }
+
+    document.getElementById("resultStats").innerHTML = `
+      <h4>Performa (N=${n})</h4>
+      <table class="result-table">
+        <tr><th>Metode</th><th>Real Time</th><th>Projected</th></tr>
+        <tr><td style="color:var(--primary)">Iteratif</td><td>${iterSingle.toFixed(3)} ms</td><td>${iterProj.toFixed(2)} ms</td></tr>
+        <tr><td style="color:var(--secondary-dark)">Rekursif</td><td>${runRecur ? recurSingle.toFixed(3) + " ms" : "Skipped"}</td><td>${runRecur ? recurProj.toFixed(2) + " ms" : "-"}</td></tr>
+      </table>
+    `;
+
+    renderChart("bar", [iterProj, runRecur ? recurProj : 0], ["Iteratif", "Rekursif"]);
+    showLoading(false);
+  }, 100);
+}
+
+function runAutoBenchmark() {
+  showLoading(true, "Benchmarking...");
+  const sizes = [10, 100, 500, 1000, 2000, 4000];
+  const iter = [], recur = [];
+
+  setTimeout(() => {
+    outputLog.innerHTML = "<span style='color:#888'>Mode benchmark: data disembunyikan.</span>";
+    sizes.forEach(n => {
+      const data = generateRandomData(n);
+      iter.push(avgTime(() => iteratifGanjilGenap(data), ITER_LOOPS) * PROJECTION_BASE);
+      recur.push(
+        n <= RECURSION_SAFE_LIMIT
+          ? avgTime(() => rekursifGanjilGenap(data), RECUR_LOOPS) * PROJECTION_BASE
+          : null
+      );
+    });
+    renderBenchmarkChart(sizes, iter, recur);
+    showLoading(false);
+  }, 300);
+}
+
+function renderChart(type, data, labels) {
+        const ctx = document.getElementById("algoChart").getContext("2d");
+        if (myChart) myChart.destroy();
+        myChart = new Chart(ctx, {
+          type: type,
+          data: { 
+              labels: labels, 
+              datasets: [{ 
+                  data: data, 
+                  backgroundColor: [COLOR_ITER_BG, COLOR_RECUR_BG], 
+                  borderColor: [COLOR_ITER_BORDER, COLOR_RECUR_BORDER], 
+                  borderWidth: 2 
+              }]
+          },
+          options: { 
+              responsive: true, 
+              maintainAspectRatio: false, 
+              plugins: {
+                  legend: { 
+                      display: false 
+                  },
+                  title: {
+                      display: true,
+                      text: `Projected Time (${PROJECTION_BASE} runs) in ms`,
+                      color: '#666',
+                      font: { size: 14, weight: 'normal' },
+                      padding: { bottom: 20 }
+                  },
+                  tooltip: {
+                      callbacks: {
+                          label: function(context) {
+                              return context.parsed.y.toFixed(2) + ' ms';
+                          }
+                      }
+                  }
+              },
+              scales: { y: { type: 'logarithmic', min: 0.1 } } 
+          }
+        }
+        );
+      }
+function renderBenchmarkChart(labels, iterData, recurData) {
+        const ctx = document.getElementById("algoChart").getContext("2d");
+        if (myChart) myChart.destroy();
+        myChart = new Chart(ctx, {
+          type: "line",
+          data: { labels: labels, datasets: [{ label: "Iteratif", data: iterData, borderColor: COLOR_ITER_BORDER, backgroundColor: COLOR_ITER_BG, tension: 0.3, pointRadius: 4, borderWidth: 3 }, 
+		  { label: "Rekursif", data: recurData, borderColor: COLOR_RECUR_BORDER, backgroundColor: COLOR_RECUR_BG, tension: 0.3, pointRadius: 4, borderWidth: 3, spanGaps: true }] },
+          options: { 
+              responsive: true, 
+              maintainAspectRatio: false, 
+              plugins: { legend: { display: true }, title: { display: false } },
+              interaction: { mode: "index", intersect: false }, 
+              scales: { x: { title: { display: true, text: "Input Size (n)" } }, y: { type: 'logarithmic', min: 0.1 } } 
+          }
+        });
+      }
+</script>
+
+  </body>
+</html>
